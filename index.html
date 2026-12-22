@@ -122,6 +122,7 @@ form#entry[hidden] { display: none; }
 .mapscroll { overflow-x: auto; }
 .tiles { display: grid; grid-template-columns: repeat(12, minmax(24px, 1fr)); grid-auto-rows: minmax(34px, auto); gap: 2px; min-width: 310px; max-width: 640px; margin: 0 auto; }
 .tile { border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--muted); font-size: 10px; line-height: 1.15; padding: 2px 0; cursor: pointer; display: grid; place-items: center; align-content: center; text-align: center; min-width: 0; }
+.tile.ovs { border-style: dashed; }
 .tile .n { display: block; font-weight: 700; font-size: 11px; min-height: 12px; }
 .tile.has { background: color-mix(in srgb, var(--accent) calc(var(--lv) * 1%), var(--surface)); color: var(--fg); border-color: var(--accent); }
 .tile[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
@@ -381,6 +382,12 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
       box.appendChild(b);
       tileEls[p[0]] = b;
     });
+    var ob = el("button", { type: "button", class: "tile ovs", style: "grid-column:10 / span 2;grid-row:12 / span 1", "aria-pressed": "false" });
+    ob.appendChild(el("span", { text: "海外" }));
+    ob.appendChild(el("span", { class: "n" }));
+    ob.addEventListener("click", function () { setPref("海外"); });
+    box.appendChild(ob);
+    tileEls["海外"] = ob;
     mapBuilt = true;
   }
   function setPref(v) { filterPref = filterPref === v ? "" : v; renderList(); }
@@ -397,6 +404,12 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
       b.setAttribute("aria-pressed", String(filterPref === p[0]));
       b.setAttribute("aria-label", p[0] + " " + c + "回");
     });
+    var oc = counts["海外"] || 0, obt = tileEls["海外"];
+    obt.classList.toggle("has", oc > 0);
+    obt.style.setProperty("--lv", String(18 + Math.min(oc, 5) * 5.4));
+    obt.lastChild.textContent = oc ? String(oc) : "";
+    obt.setAttribute("aria-pressed", String(filterPref === "海外"));
+    obt.setAttribute("aria-label", "海外 " + oc + "回");
     renderRank(counts);
     renderGenreStats();
     var kinds = {};
