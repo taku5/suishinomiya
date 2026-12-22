@@ -117,7 +117,7 @@ form#entry[hidden] { display: none; }
 .empty { text-align: center; color: var(--muted); padding: 40px 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface); }
 .mapbox { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 14px; display: grid; gap: 10px; }
 .maphead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-#mapSummary { flex-basis: 100%; white-space: nowrap; overflow-x: auto; font-size: 12px; }
+#mapSummary { flex-basis: 100%; white-space: pre-line; font-size: 13px; line-height: 1.6; }
 .maphead h2 { font: 700 16px var(--font-head); margin: 0; letter-spacing: .04em; }
 .mapscroll { overflow-x: auto; }
 .tiles { display: grid; grid-template-columns: repeat(12, minmax(24px, 1fr)); grid-auto-rows: minmax(34px, auto); gap: 2px; min-width: 310px; max-width: 640px; margin: 0 auto; }
@@ -402,7 +402,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
     var kinds = {};
     items.forEach(function (it) { kinds[normKey(it.name)] = 1; });
     var ov = counts["海外"] || 0, nn = counts["__none"] || 0;
-    $("mapSummary").textContent = loaded ? "集まった県 " + visited + "/47｜お土産 " + Object.keys(kinds).length + "種類・" + items.length + "回" + (ov ? "｜海外" + ov : "") + (nn ? "｜未設定" + nn : "") : "";
+    $("mapSummary").textContent = loaded ? "お土産が集まった都道府県：" + visited + " / 47\nこれまでのお土産：" + Object.keys(kinds).length + "種類（購入 " + items.length + "回）" + ((ov || nn) ? "\n" + [ov ? "海外：" + ov + "回" : "", nn ? "都道府県未設定：" + nn + "回" : ""].filter(Boolean).join("　") : "") : "";
     var ex = $("extraPrefs");
     ex.textContent = "";
     [["海外", "海外"], ["__none", "都道府県未設定"]].forEach(function (x) {
