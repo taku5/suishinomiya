@@ -502,7 +502,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
       sel.appendChild(el("option", { value: "__none", text: "都道府県未設定" }));
       sel.addEventListener("change", function () { filterPref = sel.value; renderList(); });
       var grow = $("f-given");
-      MEMBERS.forEach(function (m) {
+      MEMBERS.concat(["その他"]).forEach(function (m) {
         var gcb = el("input", { type: "checkbox", class: "f-giv", value: m });
         var glb = el("label", { class: "check" }, [gcb]);
         glb.appendChild(document.createTextNode(" " + m));
@@ -764,7 +764,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
       var pics = [];
       var multi = docs.length > 1;
       docs.slice().reverse().forEach(function (d) {
-        var who = d.maker || (multi ? fmtDate(d.date).replace(/^\d+\//, "") : "");
+        var who = (multi ? fmtDate(d.date).replace(/^\d+\//, "") : "");
         [["外箱", d.image], ["中身", d.imageInside]].forEach(function (x) {
           if (x[1] && /^(data:image\/|https:\/\/)/.test(x[1])) pics.push({ l: (who ? who + " " : "") + x[0], s: x[1] });
         });
