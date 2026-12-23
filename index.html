@@ -369,7 +369,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
   var MEMBERS = ["Andrew", "石谷", "内丸", "梅田", "尾崎", "加藤", "楠", "河野", "小林", "宮脇", "百合園", "和田"];
   var bsel = $("f-buyer");
   bsel.appendChild(el("option", { value: "", text: "選択してください" }));
-  MEMBERS.forEach(function (m) { bsel.appendChild(el("option", { value: m, text: m })); });
+  MEMBERS.concat(["その他"]).forEach(function (m) { bsel.appendChild(el("option", { value: m, text: m })); });
 
   /* ---------- prefecture map ---------- */
   function buildMap() {
@@ -502,7 +502,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
       sel.appendChild(el("option", { value: "__none", text: "都道府県未設定" }));
       sel.addEventListener("change", function () { filterPref = sel.value; renderList(); });
       var grow = $("f-given");
-      MEMBERS.concat(["その他"]).forEach(function (m) {
+      MEMBERS.forEach(function (m) {
         var gcb = el("input", { type: "checkbox", class: "f-giv", value: m });
         var glb = el("label", { class: "check" }, [gcb]);
         glb.appendChild(document.createTextNode(" " + m));
@@ -869,7 +869,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
     $("f-maker").value = it ? (it.maker || "") : "";
     var bv = it ? (it.buyer || "") : lsGet("omiyage-buyer");
     Array.prototype.slice.call(bsel.querySelectorAll("option[data-extra]")).forEach(function (o) { o.remove(); });
-    if (bv && MEMBERS.indexOf(bv) < 0) { var xo = el("option", { value: bv, text: bv, "data-extra": "1" }); bsel.appendChild(xo); }
+    if (bv && MEMBERS.indexOf(bv) < 0 && bv !== "その他") { var xo = el("option", { value: bv, text: bv, "data-extra": "1" }); bsel.appendChild(xo); }
     bsel.value = bv;
     $("f-memo").value = it ? (it.memo || "") : "";
     setGiven(it ? it.given : []);
