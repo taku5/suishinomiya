@@ -175,6 +175,11 @@ img { max-width: 100%; }
 .luckitem .lmeta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .luckitem .lact { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .badge.have { background: var(--accent); color: var(--accent-fg); }
+.wishbox { margin: 10px 0; }
+.wishbox summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 6px 0; }
+.wishbox input { min-width: 0; flex: 1 1 10em; }
+.badge.wish { background: #c2410c; border-color: #c2410c; color: #fff; }
+.badge.done { border-style: dashed; color: var(--muted); border-color: var(--muted); }
 .badge.none { border-style: dashed; color: var(--muted); border-color: var(--muted); }
 .lucknote { margin: 0; font-size: 12px; color: var(--muted); }
 .badge.taste { border-color: var(--muted); color: var(--muted); font-weight: 500; }
@@ -210,7 +215,7 @@ img { max-width: 100%; }
       <div class="field"><label for="f-pref">都道府県</label><select id="f-pref" required></select></div>
       <div class="field" id="countryField" hidden><label for="f-country">国名</label><input id="f-country" maxlength="40" placeholder="例：フランス" autocomplete="off"></div>
       <div class="field wide"><label for="f-maker">メーカー・ブランド（任意）</label><input id="f-maker" maxlength="60" placeholder="例：菓匠三全（同じお土産でメーカー違いのときに）"></div>
-      <div class="field"><label for="f-place">購入場所</label><input id="f-place" required maxlength="60" placeholder="例：仙台駅"></div>
+      <div class="field"><label for="f-place">購入場所</label><input id="f-place" maxlength="60" placeholder="任意　例：仙台駅"></div>
       <div class="field"><label for="f-buyer">買ってきた人</label><select id="f-buyer" required></select></div>
       <div class="checkrow">
         <span class="cl">特徴</span>
@@ -264,6 +269,18 @@ img { max-width: 100%; }
       <button type="button" class="btn primary" id="luck-go">候補を出す</button>
     </div>
     <ul class="lucklist" id="luck-list"></ul>
+    <details class="wishbox" id="wishbox">
+      <summary>Wishおみや（候補の優先度UP）</summary>
+      <p class="lucknote">名前と県を登録すると、その県の候補に必ず優先して出ます。実際に購入記録が登録されると、優先は自動で解除され、ほかの候補と同じ扱いになります。</p>
+      <div class="luckctl">
+        <input id="w-name" maxlength="60" placeholder="お土産の名前" aria-label="Wishおみやの名前" autocomplete="off">
+        <select id="w-pref" aria-label="Wishおみやの県"></select>
+        <select id="w-genre" aria-label="Wishおみやのジャンル"></select>
+        <button type="button" class="btn primary" id="w-add">Wish追加</button>
+      </div>
+      <p class="lucknote" id="w-err" hidden></p>
+      <ul class="lucklist" id="w-list"></ul>
+    </details>
     <p class="lucknote" id="luck-note">県を選んで「候補を出す」を押すと、定番のお土産からランダムに5つ挙げます。「登録あり」はこのアプリに購入記録があるものです。</p>
   </section>
 
@@ -331,7 +348,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
   function prefRank(p) { if (p && PREF_IDX.hasOwnProperty(p)) return PREF_IDX[p]; return p === "海外" ? 100 : 200; }
 
   var $ = function (id) { return document.getElementById(id); };
-  var items = [], loaded = false, filterGenre = "", filterPref = "", viewMode = "date", query = "", editingId = null, photos = { box: "", inside: "" }, pasteSlot = "box", confirmDeleteId = null, delBusy = null, delErr = {}, saving = false, lastSig = "";
+  var items = [], wishes = [], wishConfirm = null, loaded = false, filterGenre = "", filterPref = "", viewMode = "date", query = "", editingId = null, photos = { box: "", inside: "" }, pasteSlot = "box", confirmDeleteId = null, delBusy = null, delErr = {}, saving = false, lastSig = "";
   var filterTaste = {};
   var mapBuilt = false, tileEls = {};
   var flags = { limited: false, queue: false };
@@ -651,19 +668,80 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
     prefs.forEach(function (p) { (SUGGEST[p] || []).forEach(function (x) { add(x[0], x[1], p); }); (HOT[p] || []).forEach(function (x) { add(x[0], x[1], p, true); }); });
     return pool;
   }
+  function activeWishes(pref) {
+    return wishes.filter(function (w) { return w.pref === pref && luckHave(w.name).length === 0; });
+  }
+  function renderWish() {
+    var sel = $("w-pref");
+    if (!sel.options.length) {
+      sel.appendChild(el("option", { value: "", text: "県を選ぶ" }));
+      PREFS.forEach(function (p) { sel.appendChild(el("option", { value: p[0], text: p[0] })); });
+      sel.appendChild(el("option", { value: "海外", text: "海外" }));
+      GENRES.forEach(function (g) { $("w-genre").appendChild(el("option", { value: g.n, text: g.n })); });
+      $("w-add").addEventListener("click", addWish);
+      $("luck-pref").addEventListener("change", function () {
+        var v = $("luck-pref").value;
+        $("w-pref").value = (v && v !== "__all") ? v : "";
+        renderWish();
+      });
+      sel.addEventListener("change", function () { $("luck-pref").value = sel.value; renderWish(); });
+    }
+    var ul = $("w-list");
+    ul.textContent = "";
+    var lp = $("luck-pref").value;
+    if (!lp || lp === "__all") {
+      ul.appendChild(el("li", { class: "lucknote", text: "上の「県を選ぶ」で県を選ぶと、その県のWishおみやだけが表示されます。" }));
+      return;
+    }
+    var mine = wishes.filter(function (w) { return w.pref === lp; });
+    if (!mine.length) ul.appendChild(el("li", { class: "lucknote", text: lp + "のWishおみやはまだありません。" }));
+    mine.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }).forEach(function (w) {
+      var done = luckHave(w.name).length > 0;
+      var act = el("div", { class: "lact" });
+      var del = el("button", { type: "button", class: "btn small", text: wishConfirm === w.id ? "本当に削除" : "削除" });
+      del.addEventListener("click", function () {
+        if (wishConfirm !== w.id) { wishConfirm = w.id; renderWish(); return; }
+        wishConfirm = null;
+        wishDelete(w.id).then(function () { refresh(function () { renderList(); }); }, function () { $("w-err").hidden = false; $("w-err").textContent = "削除できませんでした。もう一度お試しください。"; });
+      });
+      act.appendChild(del);
+      ul.appendChild(el("li", { class: "luckitem" }, [
+        el("span", { class: "lname", text: w.name }),
+        el("div", { class: "lmeta" }, [el("span", { text: w.pref }), done ? el("span", { class: "badge done", text: "購入済み（優先は解除）" }) : el("span", { class: "badge wish", text: "優先中" })]),
+        act
+      ]));
+    });
+  }
+  function addWish() {
+    var n = $("w-name").value.trim(), p = $("w-pref").value, er = $("w-err");
+    er.hidden = true;
+    if (!n || !p) { er.hidden = false; er.textContent = "お土産の名前と県を入力してください。"; return; }
+    $("w-add").disabled = true;
+    wishSave({ wish: true, name: n, pref: p, genre: $("w-genre").value, date: today(), createdAt: Date.now() }).then(function () {
+      $("w-name").value = "";
+      $("luck-pref").value = p;
+      refresh(function () { renderList(); });
+    }, function () { er.hidden = false; er.textContent = "保存できませんでした。通信を確認して、もう一度お試しください。"; }).then(function () { $("w-add").disabled = false; });
+  }
   function luckRun() {
     var pref = $("luck-pref").value, note = $("luck-note");
     if (!pref) { note.textContent = "先に県を選んでください。"; return; }
     var pool = luckPool(pref);
+    var wl = activeWishes(pref);
+    pool = pool.filter(function (c) { return !wl.some(function (w) { return sameName(w.name, c.name); }); });
     if ($("luck-new").checked) pool = pool.filter(function (c) { return luckHave(c.name).length === 0; });
     if ($("luck-hot").checked) pool = pool.filter(function (c) { return c.hot; });
     for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
-    luckShown = pool.slice(0, 5);
-    // 新しい品も必ず1つは候補に入れる
-    if (!$("luck-hot").checked && luckShown.length === 5 && !luckShown.some(function (c) { return c.hot; })) {
-      var hots = pool.slice(5).filter(function (c) { return c.hot; });
+    for (var a = wl.length - 1; a > 0; a--) { var b = Math.floor(Math.random() * (a + 1)), u = wl[a]; wl[a] = wl[b]; wl[b] = u; }
+    var wshow = wl.slice(0, 5).map(function (w) { return { name: w.name, genre: w.genre || "その他", pref: w.pref, hot: false, wish: true }; });
+    var nrest = 5 - wshow.length;
+    luckShown = wshow.concat(pool.slice(0, nrest));
+    // 新しい品も必ず1つは候補に入れる（Wishおみやを除く枠で）
+    if (!$("luck-hot").checked && nrest > 0 && luckShown.length === 5 && !luckShown.some(function (c) { return c.hot; })) {
+      var hots = pool.slice(nrest).filter(function (c) { return c.hot; });
       if (hots.length) luckShown[4] = hots[0];
     }
+    pool = pool.concat(wshow);
     note.textContent = luckShown.length === 0
       ? "条件に合う候補がありません。「未登録だけ」を外すか、別の県を選んでください。"
       : "定番のお土産の例です（全" + pool.length + "件から）。「2026注目」は雑誌CREAの2026年版 手みやげ特集に載った品です。販売状況は事前にご確認ください。もう一度押すと別の候補になります。";
@@ -678,6 +756,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
       var last = have.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
       var meta = [
         el("span", { class: "chip", style: "--h:" + hueOf(c.genre), text: c.genre }),
+        c.wish ? el("span", { class: "badge wish", text: "Wishおみや" }) : null,
         c.hot ? el("span", { class: "badge", text: "2026注目" }) : null,
         have.length ? el("span", { class: "badge have", text: "登録あり・購入" + have.length + "回" }) : el("span", { class: "badge none", text: "未登録" })
       ];
@@ -712,6 +791,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
     var grid = $("grid"), empty = $("empty");
     renderMap();
     luckRender();
+    renderWish();
     renderView();
     renderFlags();
     renderTaste();
@@ -949,7 +1029,7 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
       name: $("f-name").value.trim(), genre: $("f-genre").value, date: $("f-date").value,
       pref: $("f-pref").value, limited: $("f-limited").checked, queue: $("f-queue").checked, place: $("f-place").value.trim(), country: $("f-pref").value === "海外" ? $("f-country").value.trim() : "", maker: $("f-maker").value.trim(), buyer: $("f-buyer").value.trim(), memo: $("f-memo").value.trim(), tastes: getTastes(), given: getGiven(), image: photos.box, imageInside: photos.inside
     };
-    if (!data.name || !data.place || !data.date || !data.pref || !data.buyer) { er.textContent = "名前・都道府県・購入日・購入場所・買った人を入力してください。"; er.hidden = false; return; }
+    if (!data.name || !data.date || !data.pref || !data.buyer) { er.textContent = "名前・都道府県・購入日・買った人を入力してください。"; er.hidden = false; return; }
     saving = true; $("saveBtn").disabled = true;
     var existing = editingId ? items.filter(function (x) { return x.id === editingId; })[0] : null;
     data.createdAt = (existing && existing.createdAt) || Date.now();
@@ -1001,13 +1081,17 @@ var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSI
     }).then(httpJson).then(function () { return BASE + "/storage/v1/object/public/souvenir-images/" + name; });
   }
   function fromRows(rows) {
-    return (rows || []).map(function (r) {
+    var all = (rows || []).map(function (r) {
       var v = Object.assign({}, r.data || {});
       v.id = r.id;
       if (!v.createdAt) v.createdAt = Date.parse(r.created_at) || 0;
       return v;
     }).filter(function (v) { return !v.deleted; });
+    wishes = all.filter(function (v) { return v.wish; });
+    return all.filter(function (v) { return !v.wish; });
   }
+  function wishSave(data) { return rpc("add_souvenir", { d: data }); }
+  function wishDelete(id) { return rpc("delete_souvenir", { rid: id }); }
   function refresh(cb) {
     rpc("list_souvenirs").then(function (rows) {
       var sig = JSON.stringify(rows);
